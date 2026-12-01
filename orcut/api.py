@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from fractions import Fraction
 from typing import Dict, Optional, Sequence
 
 import numpy as np
@@ -181,3 +182,44 @@ def affected_edges(graph, pairs) -> np.ndarray:
     for x in verts:
         mask[g.indices[g.indptr[x]:g.indptr[x + 1]]] = True
     return np.flatnonzero(mask[g.edges[:, 0]] | mask[g.edges[:, 1]]).astype(np.int64)
+
+
+def _native_ids(graph, edges):
+    from . import _backend as B
+    if not B.available():
+        raise RuntimeError("the native backend is not installed")
+    g = as_graph(graph)
+    ids = np.arange(len(g.edges), dtype=np.int64) if edges is None else np.asarray(edges, dtype=np.int64)
+    return B, g, ids
+
+
+def tq_bound(graph, edges: Optional[np.ndarray] = None, n_jobs: Optional[int] = None):
+    """The triangle-quadrangle bound of the lazy measure (Micaletto and Nigrelli, Theorem 5.3): for every edge,
+    1 - W_up / L <= kappa <= 1 - W_lo / L, from the lists of the endpoints, of the neighbors of the endpoint of
+    lower degree, and the degrees of their neighbors. Returns ``lower``, ``upper`` and the integers ``L``,
+    ``W_up``, ``W_lo``, aligned with ``graph.edges`` (or ``edges``)."""
+    B, g, ids = _native_ids(graph, edges)
+    L, wu, wl = B.tq(g, ids, B.threads_for(n_jobs))
+    return {"lower": 1.0 - wu / L, "upper": 1.0 - wl / L, "L": L, "W_up": wu, "W_lo": wl}
+
+
+def screen(graph, theta=0, edges: Optional[np.ndarray] = None, n_jobs: Optional[int] = None):
+    """Screen-then-solve for the lazy measure: the edges with kappa < theta, exactly, for a rational ``theta``
+    (an int, a Fraction, or a float, read as the rational it represents). Per edge, the bound of
+    :func:`tq_bound` decides the edge if theta is outside its interval; otherwise the edge is solved exactly,
+    in the same pass. Returns ``below`` (the answer), ``decided`` (by the bound), and the exact W1 as
+    ``w1_num``/``w1_den`` on the edges it solved (-1 and 0 elsewhere)."""
+    th = Fraction(theta)
+    if abs(th.numerator) >= 2 ** 62 or th.denominator >= 2 ** 62:
+        raise ValueError("theta must be a fraction with numerator and denominator below 2**62")
+    B, g, ids = _native_ids(graph, edges)
+    below, decided, num, den = B.screen(g, ids, th.numerator, th.denominator, B.threads_for(n_jobs))
+    return {"below": below, "decided": decided, "w1_num": num, "w1_den": den}
+
+
+def balanced_forman(graph, edges: Optional[np.ndarray] = None, n_jobs: Optional[int] = None) -> np.ndarray:
+    """Balanced Forman curvature (Topping et al., 2022, Definition 1) of the edges of ``graph`` (all, or the edge
+    ids ``edges``), aligned with ``graph.edges``: 2/d_i + 2/d_j - 2 + (1/d_i + 2/d_j) t + (number of vertices of
+    U_i and U_j with a cross edge) / (gamma_max d_j), d_i <= d_j, and 0 if d_i = 1. Not a bound on OR curvature."""
+    B, g, ids = _native_ids(graph, edges)
+    return B.bf(g, ids, B.threads_for(n_jobs))

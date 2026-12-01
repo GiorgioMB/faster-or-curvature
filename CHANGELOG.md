@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0
+
+- `orcut.tq_bound(g)`: the triangle-quadrangle bound of the lazy measure (Micaletto and Nigrelli,
+  Theorem 5.3), in exact integers, per edge `1 - W_up / L <= kappa <= 1 - W_lo / L`. It reads the
+  lists of the endpoints and of the neighbors of the endpoint of lower degree, and the degrees of
+  their neighbors (native backend; the same integers as the reference kernel `tqbound.tq_lazy`).
+- `orcut.screen(g, theta)`: screen-then-solve for the edges with `kappa < theta`, lazy measure, for
+  a rational `theta`. Per edge, the bound decides the edge when `theta` lies outside its interval,
+  and the exact solver of `orcut.curvature` runs in the same pass otherwise; the answer is that of
+  full evaluation, with the exact W1 on the edges it solved.
+- `orcut.balanced_forman(g)`: Balanced Forman curvature (Topping et al.), for comparison; it bounds no
+  OR curvature. No change in other results.
+
 ## 1.3.2
 
 - No change in results. The kernel kept frozen since the first release (`orcut/_kernels.py`) is

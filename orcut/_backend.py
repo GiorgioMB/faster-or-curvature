@@ -16,7 +16,7 @@ try:
 except ImportError:  # a source tree without a build
     _native = None
 
-__all__ = ["available", "threads_for", "hop", "lengths"]
+__all__ = ["available", "threads_for", "hop", "lengths", "tq", "screen", "bf"]
 
 _I = np.zeros(1, np.int64)
 _F = np.zeros(1, np.float64)
@@ -53,6 +53,22 @@ def hop(g, ids, spec, nthreads):
     t, f = _tabs(spec)
     return _native.hop_ids(g.indptr, g.indices, g.edges, np.ascontiguousarray(ids, dtype=np.int64),
                            int(spec.mode), int(spec.pn), int(spec.pd), *t, *f, int(nthreads))
+
+
+def tq(g, ids, nthreads):
+    """(L, W_up, W_lo) of the triangle-quadrangle bound of the lazy measure per edge."""
+    return _native.tq_lazy_ids(g.indptr, g.indices, g.edges, np.ascontiguousarray(ids, dtype=np.int64), int(nthreads))
+
+
+def bf(g, ids, nthreads):
+    """Balanced Forman curvature per edge."""
+    return _native.bf_ids(g.indptr, g.indices, g.edges, np.ascontiguousarray(ids, dtype=np.int64), int(nthreads))
+
+
+def screen(g, ids, a, b, nthreads):
+    """(below, decided, W1 numerator, W1 denominator) of screen-then-solve for {kappa < a / b}."""
+    return _native.screen_ids(g.indptr, g.indices, g.edges, np.ascontiguousarray(ids, dtype=np.int64),
+                              int(a), int(b), int(nthreads))
 
 
 def lengths(g, ids, spec, lens, integral, nthreads):

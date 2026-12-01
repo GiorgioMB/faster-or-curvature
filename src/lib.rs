@@ -11,6 +11,7 @@ mod flow;
 mod hop;
 mod lengths;
 mod nbhd;
+mod tq;
 
 use nbhd::Meas;
 
@@ -443,10 +444,107 @@ fn len_ids<'py>(
     ))
 }
 
+/// TQ of the lazy measure (``tqbound.tq_lazy``) for the edges ``ids``: (L, W_up, W_lo) with
+/// 1 - W_up / L <= kappa <= 1 - W_lo / L, in exact integers.
+#[pyfunction]
+#[pyo3(signature = (indptr, indices, edges, ids, nthreads))]
+fn tq_lazy_ids<'py>(
+    py: Python<'py>, indptr: PyReadonlyArray1<'py, i64>, indices: PyReadonlyArray1<'py, i64>,
+    edges: PyReadonlyArray2<'py, i64>, ids: PyReadonlyArray1<'py, i64>, nthreads: usize,
+) -> PyResult<(Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<i64>>)> {
+    let (ip, ix, ev, idv) = (indptr.as_slice()?, indices.as_slice()?, edges.as_slice()?, ids.as_slice()?);
+    check(ip, ix, ev, idv)?;
+    let g = Graph { indptr: ip, indices: ix };
+    let n = g.n();
+    let out: Vec<(i64, i64, i64)> = py.detach(|| {
+        run_edges(idv.len(), nthreads, || tq::TqWs::new(n), |ws, x| {
+            let e = idv[x] as usize;
+            ws.lazy(&g, ev[2 * e] as usize, ev[2 * e + 1] as usize)
+        })
+    });
+    let l: Vec<i64> = out.iter().map(|o| o.0).collect();
+    let wu: Vec<i64> = out.iter().map(|o| o.1).collect();
+    let wl: Vec<i64> = out.iter().map(|o| o.2).collect();
+    Ok((l.into_pyarray(py), wu.into_pyarray(py), wl.into_pyarray(py)))
+}
+
+/// Balanced Forman curvature for the edges ``ids`` (as ``tqbound.bf``), for runtime comparisons.
+#[pyfunction]
+#[pyo3(signature = (indptr, indices, edges, ids, nthreads))]
+fn bf_ids<'py>(
+    py: Python<'py>, indptr: PyReadonlyArray1<'py, i64>, indices: PyReadonlyArray1<'py, i64>,
+    edges: PyReadonlyArray2<'py, i64>, ids: PyReadonlyArray1<'py, i64>, nthreads: usize,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let (ip, ix, ev, idv) = (indptr.as_slice()?, indices.as_slice()?, edges.as_slice()?, ids.as_slice()?);
+    check(ip, ix, ev, idv)?;
+    let g = Graph { indptr: ip, indices: ix };
+    let n = g.n();
+    let out: Vec<f64> = py.detach(|| {
+        run_edges(idv.len(), nthreads, || tq::TqWs::new(n), |ws, x| {
+            let e = idv[x] as usize;
+            ws.bf(&g, ev[2 * e] as usize, ev[2 * e + 1] as usize)
+        })
+    });
+    Ok(out.into_pyarray(py))
+}
+
+#[derive(Clone, Copy, Default)]
+struct ScreenOut {
+    below: bool,
+    decided: bool,
+    num: i64,
+    den: i64,
+}
+
+/// Screen-then-solve for {kappa < a / b} (b > 0), lazy measure, on the edges ``ids``, in one pass: per edge,
+/// TQ decides the edge when the threshold lies outside its interval; otherwise the exact solver of ``hop_ids``
+/// runs on the same thread. Returns (below, decided, W1 numerator, W1 denominator), the last two -1 and 0 on
+/// the edges that TQ decided.
+#[pyfunction]
+#[pyo3(signature = (indptr, indices, edges, ids, a, b, nthreads))]
+fn screen_ids<'py>(
+    py: Python<'py>, indptr: PyReadonlyArray1<'py, i64>, indices: PyReadonlyArray1<'py, i64>,
+    edges: PyReadonlyArray2<'py, i64>, ids: PyReadonlyArray1<'py, i64>, a: i64, b: i64, nthreads: usize,
+) -> PyResult<(Bound<'py, PyArray1<bool>>, Bound<'py, PyArray1<bool>>, Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<i64>>)> {
+    if b <= 0 {
+        return Err(PyValueError::new_err("the threshold a / b needs b > 0"));
+    }
+    let (ip, ix, ev, idv) = (indptr.as_slice()?, indices.as_slice()?, edges.as_slice()?, ids.as_slice()?);
+    check(ip, ix, ev, idv)?;
+    let g = Graph { indptr: ip, indices: ix };
+    let n = g.n();
+    let (a, b) = (a as i128, b as i128);
+    let out: Vec<ScreenOut> = py.detach(|| {
+        run_edges(idv.len(), nthreads, || (tq::TqWs::new(n), hop::HopWs::<i64>::new(n)), |ws, x| {
+            let e = idv[x] as usize;
+            let (u, v) = (ev[2 * e] as usize, ev[2 * e + 1] as usize);
+            let (l, wu, wl) = ws.0.lazy(&g, u, v);
+            let (l, wu, wl) = (l as i128, wu as i128, wl as i128);
+            if b * (l - wl) < a * l {
+                return ScreenOut { below: true, decided: true, num: -1, den: 0 };   // upper end below the threshold
+            }
+            if b * (l - wu) >= a * l {
+                return ScreenOut { below: false, decided: true, num: -1, den: 0 };  // lower end at least the threshold
+            }
+            let o = ws.1.edge(&g, &Meas::Lazy, u, v);
+            let (num, den) = (o.num as i128, o.den as i128);
+            ScreenOut { below: b * (den - num) < a * den, decided: false, num: o.num, den: o.den }
+        })
+    });
+    let below: Vec<bool> = out.iter().map(|o| o.below).collect();
+    let decided: Vec<bool> = out.iter().map(|o| o.decided).collect();
+    let num: Vec<i64> = out.iter().map(|o| o.num).collect();
+    let den: Vec<i64> = out.iter().map(|o| o.den).collect();
+    Ok((below.into_pyarray(py), decided.into_pyarray(py), num.into_pyarray(py), den.into_pyarray(py)))
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(hop_ids, m)?)?;
     m.add_function(wrap_pyfunction!(len_ids, m)?)?;
+    m.add_function(wrap_pyfunction!(tq_lazy_ids, m)?)?;
+    m.add_function(wrap_pyfunction!(screen_ids, m)?)?;
+    m.add_function(wrap_pyfunction!(bf_ids, m)?)?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     Ok(())
 }

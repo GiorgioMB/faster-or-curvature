@@ -1,7 +1,9 @@
 cff-version: 1.2.0
 message: >-
-  If you use this software, please cite the paper that describes it (preferred-citation).
-  Version 1.2.2 is the version described there.
+  If you use this software, please cite the preprint that describes it (preferred-citation);
+  version 1.2.2 is the version described there. If you use orcut.tq_bound, orcut.screen or
+  orcut.balanced_forman, please also cite the preprint in references. The README gives both
+  as BibTeX entries.
 type: software
 title: "faster-or-curvature: Exact Ollivier-Ricci curvature in exact integer arithmetic"
 authors:
@@ -19,11 +21,32 @@ keywords:
   - graphs
 preferred-citation:
   type: generic
-  title: "The Min-Cut Formulation of Ollivier-Ricci Curvature"
+  status: preprint
+  title: "The Min-Cut Formulation of Ollivier–Ricci Curvature"
   authors:
     - family-names: Micaletto
       given-names: Giorgio
   year: 2026
   doi: "10.48550/arXiv.2611.32528"
   url: "https://arxiv.org/abs/2611.32528"
-  notes: "arXiv:2611.32528 [cs.DS]"
+  identifiers:
+    - type: other
+      value: "arXiv:2611.32528"
+      description: "arXiv preprint, primary class cs.DS"
+references:
+  - type: generic
+    status: preprint
+    title: "From Proxy to Certificate: Two-Sided Ollivier–Ricci Bounds from Balanced Forman Curvature"
+    authors:
+      - family-names: Micaletto
+        given-names: Giorgio
+      - family-names: Nigrelli
+        given-names: Tebe
+    year: 2026
+    doi: "10.48550/arXiv.2603.13535"
+    url: "https://arxiv.org/abs/2603.13535"
+    identifiers:
+      - type: other
+        value: "arXiv:2603.13535"
+        description: "arXiv preprint, primary class stat.CO"
+    notes: "The bound and screen-then-solve of orcut.tq_bound and orcut.screen"

@@ -13,12 +13,12 @@ Core dependencies are numpy and numba; the native backend (``orcut._native``, Ru
 installed.
 """
 from .graph import Graph
-from .api import affected_edges, as_graph, ball_curvature, curvature, walk_curvature
+from .api import affected_edges, as_graph, balanced_forman, ball_curvature, curvature, screen, tq_bound, walk_curvature
 from .certify import Certificate, certify
 from .measures import Walk
 from .weighted import edge_values, truncate_lengths
 from ._backend import available as native_available
 
-__all__ = ["Graph", "as_graph", "curvature", "ball_curvature", "walk_curvature", "certify", "Certificate", "Walk",
+__all__ = ["Graph", "as_graph", "curvature", "tq_bound", "screen", "balanced_forman", "ball_curvature", "walk_curvature", "certify", "Certificate", "Walk",
            "affected_edges", "edge_values", "truncate_lengths", "native_available"]
-__version__ = "1.3.2"
+__version__ = "1.4.0"
