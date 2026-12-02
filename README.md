@@ -107,7 +107,7 @@ please also cite it:
 ```bibtex
 @misc{micaletto2026proxy,
   author        = {Giorgio Micaletto and Tebe Nigrelli},
-  title         = {From Proxy to Certificate: Two-Sided {Ollivier--Ricci} Bounds from {Balanced Forman} Curvature},
+  title         = {From Proxy to Guarantee: Two-Sided {Ollivier--Ricci} Bounds from {Balanced Forman} Curvature},
   year          = {2026},
   eprint        = {2603.13535},
   archivePrefix = {arXiv},

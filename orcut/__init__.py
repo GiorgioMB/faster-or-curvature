@@ -21,4 +21,4 @@ from ._backend import available as native_available
 
 __all__ = ["Graph", "as_graph", "curvature", "tq_bound", "screen", "balanced_forman", "ball_curvature", "walk_curvature", "certify", "Certificate", "Walk",
            "affected_edges", "edge_values", "truncate_lengths", "native_available"]
-__version__ = "1.4.0"
+__version__ = "1.4.1"

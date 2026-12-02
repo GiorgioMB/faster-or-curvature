@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- Documentation only: updated citations, with the new title of the paper of Micaletto and Nigrelli,
+  *From Proxy to Guarantee: Two-Sided Ollivier–Ricci Bounds from Balanced Forman Curvature*, in the
+  BibTeX entry of the README and the `references` of `CITATION.cff`.
+
 ## 1.4.0
 
 - `orcut.tq_bound(g)`: the triangle-quadrangle bound of the lazy measure (Micaletto and Nigrelli,
